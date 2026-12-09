@@ -2845,7 +2845,7 @@
 
   /* ---------- theme switching ---------- */
   /* ---------- music, off until the user asks for it ---------- */
-  var audioCtx = null, master = null, soundOn = false, musicTimer = 0, musicGen = 0;
+  var audioCtx = null, master = null, revIn = null, soundOn = false, musicTimer = 0, musicGen = 0;
 
   function ensureAudio() {
     if (!audioCtx) {
@@ -2866,72 +2866,141 @@
     C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.00
   };
 
-  /* Jingle Bells, one verse and chorus: [note, beats] */
+  /* Silent Night, in C — written out in beats of 3/4 */
   var TUNE = [
-    ['E4', 1], ['E4', 1], ['E4', 2],
-    ['E4', 1], ['E4', 1], ['E4', 2],
-    ['E4', 1], ['G4', 1], ['C4', 1], ['D4', 1],
-    ['E4', 4],
-    ['F4', 1], ['F4', 1], ['F4', 1.5], ['F4', 0.5],
-    ['F4', 1], ['E4', 1], ['E4', 1], ['E4', 0.5], ['E4', 0.5],
-    ['E4', 0.5], ['D4', 0.5], ['D4', 1], ['E4', 1],
-    ['D4', 2], ['G4', 2],
-    ['E4', 1], ['E4', 1], ['E4', 2],
-    ['E4', 1], ['E4', 1], ['E4', 2],
-    ['E4', 1], ['G4', 1], ['C4', 1], ['D4', 1],
-    ['E4', 4],
-    ['F4', 1], ['F4', 1], ['F4', 1.5], ['F4', 0.5],
-    ['F4', 1], ['E4', 1], ['E4', 1], ['E4', 0.5], ['E4', 0.5],
-    ['E4', 0.5], ['D4', 0.5], ['D4', 1], ['E4', 1],
-    ['D4', 2], ['G4', 2]
+    ['G4', 1], ['A4', 1], ['G4', 1], ['E4', 3],
+    ['G4', 1], ['A4', 1], ['G4', 1], ['E4', 3],
+    ['D4', 1], ['D4', 1], ['B3', 2], ['C4', 1], ['C4', 1], ['G3', 3],
+    ['A4', 1], ['A4', 1], ['C5', 2], ['B4', 1], ['A4', 1], ['G4', 1], ['A4', 1], ['G4', 1], ['E4', 3],
+    ['A4', 1], ['A4', 1], ['C5', 2], ['B4', 1], ['A4', 1], ['G4', 1], ['A4', 1], ['G4', 1], ['E4', 3],
+    ['D4', 1], ['D4', 1], ['F4', 2], ['D4', 1], ['B3', 3],
+    ['C4', 1], ['E4', 1], ['G4', 2], ['E4', 1], ['G4', 1], ['F4', 1], ['D4', 3],
+    ['C4', 6]
   ];
-  /* one bass note per four beats */
-  var BASS = ['C3', 'C3', 'C3', 'C3', 'F3', 'C3', 'G3', 'C3', 'C3', 'C3', 'C3', 'C3', 'F3', 'C3', 'G3', 'C3'];
 
-  var BEAT = 0.58;   /* ~103 bpm */
+  /* one chord per three beats */
+  var CHORDS = [
+    ['C3', 'E3', 'G3'], ['C3', 'E3', 'G3'], ['C3', 'E3', 'G3'], ['C3', 'E3', 'G3'],
+    ['F3', 'A3', 'C4'], ['C3', 'E3', 'G3'], ['G3', 'B3', 'D4'], ['C3', 'E3', 'G3'],
+    ['C3', 'E3', 'G3'], ['F3', 'A3', 'C4'], ['C3', 'E3', 'G3'], ['G3', 'B3', 'D4'],
+    ['C3', 'E3', 'G3'], ['C3', 'E3', 'G3'], ['C3', 'E3', 'G3'], ['C3', 'E3', 'G3']
+  ];
 
-  function bell(freq, t0, dur, gain) {
+  var BEAT = 0.74;   /* ~81 bpm, gentle */
+
+  function buildReverb() {
+    if (!audioCtx || !master || revIn) return;
+    var d = audioCtx.createDelay(0.6);
+    d.delayTime.value = 0.29;
+    var fb = audioCtx.createGain();
+    fb.gain.value = 0.34;
+    var lp = audioCtx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 1900;
+    var wet = audioCtx.createGain();
+    wet.gain.value = 0.30;
+    d.connect(lp);
+    lp.connect(fb);
+    fb.connect(d);
+    lp.connect(wet);
+    wet.connect(master);
+    revIn = audioCtx.createGain();
+    revIn.gain.value = 0.55;
+    revIn.connect(d);
+  }
+
+  /* a soft music-box voice: slow attack, long tail, a little vibrato and room */
+  function note(freq, t0, dur, gain, bright) {
     if (!audioCtx || !master) return;
-    var o = audioCtx.createOscillator(), o2 = audioCtx.createOscillator();
-    var g = audioCtx.createGain(), g2 = audioCtx.createGain();
-    o.type = 'sine';
-    o.frequency.value = freq;
+    var o1 = audioCtx.createOscillator();
+    var o2 = audioCtx.createOscillator();
+    var g = audioCtx.createGain();
+    var g2 = audioCtx.createGain();
+    var lp = audioCtx.createBiquadFilter();
+    o1.type = 'sine';
+    o1.frequency.value = freq;
     o2.type = 'triangle';
-    o2.frequency.value = freq * 2.004;
-    g2.gain.value = 0.16;
+    o2.frequency.value = freq * 2.002;
+    g2.gain.value = bright ? 0.16 : 0.07;
+    lp.type = 'lowpass';
+    lp.frequency.value = 2600;
+    lp.Q.value = 0.4;
+
+    var vib = audioCtx.createOscillator();
+    var vg = audioCtx.createGain();
+    vib.frequency.value = 4.6 + Math.random() * 1.2;
+    vg.gain.value = freq * 0.004;
+    vib.connect(vg);
+    vg.connect(o1.frequency);
+
     g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(gain, t0 + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    o.connect(g);
-    o2.connect(g2); g2.connect(g);
+    g.gain.exponentialRampToValueAtTime(gain, t0 + 0.035);
+    g.gain.exponentialRampToValueAtTime(gain * 0.42, t0 + dur * 0.55);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur * 1.6);
+
+    o1.connect(lp);
+    o2.connect(g2);
+    g2.connect(lp);
+    lp.connect(g);
     g.connect(master);
-    o.start(t0); o2.start(t0);
-    o.stop(t0 + dur + 0.05);
-    o2.stop(t0 + dur + 0.05);
+    if (revIn) g.connect(revIn);
+
+    o1.start(t0); o2.start(t0); vib.start(t0);
+    var stop = t0 + dur * 1.7 + 0.1;
+    o1.stop(stop); o2.stop(stop); vib.stop(stop);
+  }
+
+  function pad(freqs, t0, dur, gain) {
+    if (!audioCtx || !master) return;
+    for (var i = 0; i < freqs.length; i++) {
+      var o = audioCtx.createOscillator();
+      var g = audioCtx.createGain();
+      o.type = 'sine';
+      o.frequency.value = freqs[i] * (1 + (Math.random() - 0.5) * 0.0015);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(gain, t0 + 0.9);
+      g.gain.linearRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g);
+      g.connect(master);
+      if (revIn) g.connect(revIn);
+      o.start(t0);
+      o.stop(t0 + dur + 0.05);
+    }
   }
 
   function scheduleTune() {
     if (!soundOn || !audioCtx || !master) return;
     var gen = musicGen;
-    var t0 = audioCtx.currentTime + 0.18;
+    var t0 = audioCtx.currentTime + 0.25;
     var time = t0;
+
     for (var i = 0; i < TUNE.length; i++) {
       var n = TUNE[i];
       var hz = NOTE_HZ[n[0]];
       var dur = n[1] * BEAT;
-      if (hz) bell(hz, time, Math.max(0.35, dur * 0.92), 0.055);
+      if (hz) {
+        var human = (Math.random() - 0.5) * 0.018;
+        var vel = 0.050 * (0.86 + Math.random() * 0.28);
+        note(hz, time + human, dur, vel, n[1] >= 3);
+      }
       time += dur;
     }
-    var span = time - t0;
-    /* soft bass under each bar */
-    for (var b = 0; b < BASS.length; b++) {
-      var bh = NOTE_HZ[BASS[b]];
-      if (bh) bell(bh, t0 + b * 4 * BEAT, 4 * BEAT * 0.92, 0.02);
+
+    /* accompaniment: a low pad and a slow broken chord every three beats */
+    for (var b = 0, tt = t0; tt < time - 0.2; b++, tt += 3 * BEAT) {
+      var ch = CHORDS[b % CHORDS.length];
+      var root = NOTE_HZ[ch[0]], third = NOTE_HZ[ch[1]], fifth = NOTE_HZ[ch[2]];
+      pad([root / 2, root, fifth], tt, 3.2 * BEAT, 0.012);
+      if (root) note(root, tt + 0.02, 1.1 * BEAT, 0.022, false);
+      if (fifth) note(fifth, tt + 0.52 * BEAT, 0.9 * BEAT, 0.016, false);
+      if (third) note(third, tt + 1.02 * BEAT, 0.9 * BEAT, 0.014, false);
     }
+
+    var span = time - t0;
     clearTimeout(musicTimer);
     musicTimer = setTimeout(function () {
       if (gen === musicGen) scheduleTune();
-    }, Math.max(800, (span - 0.8) * 1000));
+    }, Math.max(1000, (span - 1.2) * 1000));
   }
 
   function startMusic() {
@@ -2939,8 +3008,10 @@
     var t = audioCtx.currentTime;
     master = audioCtx.createGain();
     master.gain.setValueAtTime(0.0001, t);
-    master.gain.linearRampToValueAtTime(0.9, t + 0.8);
+    master.gain.linearRampToValueAtTime(0.9, t + 1.2);
     master.connect(audioCtx.destination);
+    revIn = null;
+    buildReverb();
     musicGen++;
     scheduleTune();
   }
@@ -2952,8 +3023,9 @@
     if (master && audioCtx) {
       var t = audioCtx.currentTime;
       master.gain.cancelScheduledValues(t);
-      master.gain.setTargetAtTime(0.0001, t, 0.12);
+      master.gain.setTargetAtTime(0.0001, t, 0.16);
       master = null;
+      revIn = null;
     }
   }
 
