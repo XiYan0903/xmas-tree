@@ -147,6 +147,19 @@
     box-shadow:0 0 16px rgba(var(--acc2),.5);
   }
 
+  #cambtn {
+    position:fixed; z-index:10;
+    right:14px; top:calc(169px + env(safe-area-inset-top));
+    width:40px; height:40px; border-radius:50%; padding:0;
+    background:rgba(var(--bar),.55); border:1px solid rgba(var(--acc),.24);
+    color:rgba(255,236,246,.72); font-size:16px; line-height:1;
+    transition:color .25s, border-color .25s, box-shadow .25s;
+  }
+  #cambtn.on {
+    color:#fff; border-color:rgba(var(--acc),.72);
+    box-shadow:0 0 16px rgba(var(--acc2),.5);
+  }
+
   /* ---------- theme switcher ---------- */
   #themes {
     right:12px; top:50%; transform:translateY(-50%);
@@ -220,6 +233,7 @@
     #toast.show { transform: translateY(0); }
     #sound { top: auto; bottom: calc(86px + env(safe-area-inset-bottom)); left: 12px; right: auto; }
     #snowbtn { top: auto; bottom: calc(134px + env(safe-area-inset-bottom)); left: 12px; right: auto; }
+    #cambtn { top: auto; bottom: calc(182px + env(safe-area-inset-bottom)); left: 12px; right: auto; }
   }
 
 </style>
@@ -237,6 +251,7 @@
 <button id="restore" aria-label="显示界面">◑</button>
 <button class="ui" id="sound" aria-label="声音" aria-pressed="false">♪</button>
 <button class="ui" id="snowbtn" aria-label="大雪" aria-pressed="false">❄</button>
+<button class="ui" id="cambtn" aria-label="相机" aria-pressed="false">◉</button>
 <div class="ui" id="tip">轻点放烟花 · 拖动旋转 · 双指缩放</div>
 <div class="ui" id="themes" role="group" aria-label="配色"></div>
 <div class="ui" id="toast"></div>
@@ -255,22 +270,22 @@
     : LANG.indexOf('es') === 0 ? 'es' : 'en';
   var UI = {
     zh: { replay: '重播', eye: '沉浸',
-          show: '显示界面', sound: '音乐', snow: '大雪', scene: '圣诞树，由点阵粒子组成，轻点放烟花', skip: '轻点跳过开场 · 拖动旋转',
+          show: '显示界面', sound: '音乐', snow: '大雪', cam: '相机', camFail: '相机不可用', scene: '圣诞树，由点阵粒子组成，轻点放烟花', skip: '轻点跳过开场 · 拖动旋转',
           main: '轻点放烟花 · 拖动旋转 · 双指缩放' },
     zhHant: { replay: '重播', eye: '沉浸',
-          show: '顯示介面', sound: '音樂', snow: '大雪', scene: '聖誕樹，由點陣粒子組成，輕點放煙火', skip: '輕點跳過開場 · 拖曳旋轉',
+          show: '顯示介面', sound: '音樂', snow: '大雪', cam: '相機', camFail: '相機不可用', scene: '聖誕樹，由點陣粒子組成，輕點放煙火', skip: '輕點跳過開場 · 拖曳旋轉',
           main: '輕點放煙火 · 拖曳旋轉 · 雙指縮放' },
     en: { replay: 'Replay', eye: 'Hide',
-          show: 'Show interface', sound: 'Music', snow: 'Heavy snow', scene: 'A Christmas tree made of glowing particles. Tap to set off fireworks', skip: 'Tap to skip · Drag to orbit',
+          show: 'Show interface', sound: 'Music', snow: 'Heavy snow', cam: 'Camera', camFail: 'Camera unavailable', scene: 'A Christmas tree made of glowing particles. Tap to set off fireworks', skip: 'Tap to skip · Drag to orbit',
           main: 'Tap for fireworks · Drag · Pinch to zoom' },
     ja: { replay: '再生', eye: '没入',
-          show: '画面を表示', sound: '音楽', snow: '大雪', scene: '光の粒でできたクリスマスツリー。タップで花火', skip: 'タップでスキップ · ドラッグで回転',
+          show: '画面を表示', sound: '音楽', snow: '大雪', cam: 'カメラ', camFail: 'カメラが使えません', scene: '光の粒でできたクリスマスツリー。タップで花火', skip: 'タップでスキップ · ドラッグで回転',
           main: 'タップで花火 · ドラッグで回転 · ピンチで拡大' },
     ko: { replay: '다시', eye: '몰입',
-          show: '화면 표시', sound: '음악', snow: '폭설', scene: '빛의 입자로 만든 크리스마스트리. 탭하면 불꽃놀이', skip: '탭하여 건너뛰기 · 드래그로 회전',
+          show: '화면 표시', sound: '음악', snow: '폭설', cam: '카메라', camFail: '카메라를 쓸 수 없어요', scene: '빛의 입자로 만든 크리스마스트리. 탭하면 불꽃놀이', skip: '탭하여 건너뛰기 · 드래그로 회전',
           main: '탭하면 불꽃놀이 · 드래그 · 핀치로 확대' },
     es: { replay: 'Repetir', eye: 'Ocultar',
-          show: 'Mostrar interfaz', sound: 'Música', snow: 'Nieve', scene: 'Un árbol de Navidad hecho de partículas. Toca para fuegos artificiales', skip: 'Toca para saltar · Arrastra para girar',
+          show: 'Mostrar interfaz', sound: 'Música', snow: 'Nieve', cam: 'Cámara', camFail: 'Cámara no disponible', scene: 'Un árbol de Navidad hecho de partículas. Toca para fuegos artificiales', skip: 'Toca para saltar · Arrastra para girar',
           main: 'Toca para fuegos · Arrastra · Pellizca para zoom' }
   };
   var TXT = UI[LC];
@@ -2354,6 +2369,63 @@
     updateUI(t);
   }
 
+  /* ---------- camera backdrop ---------- */
+  var camOn = false, camVideo = null, camStream = null, camLuma = 0.35, camLumaT = 0, camProbe = null, camFacing = 'environment';
+
+  function stopCamera() {
+    camOn = false;
+    if (camStream) {
+      var tracks = camStream.getTracks();
+      for (var i = 0; i < tracks.length; i++) tracks[i].stop();
+      camStream = null;
+    }
+    if (camVideo) camVideo.srcObject = null;
+    var b = document.getElementById('cambtn');
+    if (b) { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); }
+  }
+
+  function startCamera() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showToast(TXT.camFail);
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: camFacing }, audio: false })
+      .then(function (stream) {
+        camStream = stream;
+        if (!camVideo) {
+          camVideo = document.createElement('video');
+          camVideo.playsInline = true;
+          camVideo.muted = true;
+          camVideo.setAttribute('playsinline', '');
+          camVideo.setAttribute('muted', '');
+          camVideo.style.position = 'absolute';
+          camVideo.style.width = '1px';
+          camVideo.style.height = '1px';
+          camVideo.style.opacity = '0';
+          camVideo.style.pointerEvents = 'none';
+          document.body.appendChild(camVideo);
+        }
+        try {
+          var vs = stream.getVideoTracks()[0].getSettings();
+          if (vs && vs.facingMode) camFacing = vs.facingMode;
+        } catch (e2) {}
+        camVideo.srcObject = stream;
+        var play = camVideo.play();
+        if (play && play.catch) play.catch(function () {});
+        camOn = true;
+        camLuma = 0.35;
+        camLumaT = 0;
+        var b = document.getElementById('cambtn');
+        if (b) { b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); }
+      })
+      .catch(function () { showToast(TXT.camFail); });
+  }
+
+  function toggleCamera() {
+    if (camOn) stopCamera();
+    else startCamera();
+  }
+
   /* ---------- point-cloud scene (ported from ZekangLi-Zico/Christmas-Tree) ---------- */
   var repoTree = [], repoGround = [], repoStars = [], repoHeart = [], repoFlakes = [], repoLastT = 0;
   var repoSpark = [], repoBokeh = [], repoStarTw = [];
@@ -2630,8 +2702,47 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
-    ctx.drawImage(repoBg, 0, 0);
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    if (camOn && camVideo && camVideo.readyState >= 2 && camVideo.videoWidth) {
+      camLumaT -= dt;
+      if (camLumaT <= 0) {
+        camLumaT = 0.4;
+        if (!camProbe) { camProbe = document.createElement('canvas'); camProbe.width = 16; camProbe.height = 16; }
+        try {
+          var pcx = camProbe.getContext('2d');
+          pcx.drawImage(camVideo, 0, 0, 16, 16);
+          var pd = pcx.getImageData(0, 0, 16, 16).data;
+          var sum = 0;
+          for (var pi = 0; pi < pd.length; pi += 4) sum += (pd[pi] + pd[pi + 1] + pd[pi + 2]) / 765;
+          camLuma = sum / (pd.length / 4);
+        } catch (err) {}
+      }
+      var vw = camVideo.videoWidth, vh = camVideo.videoHeight;
+      var vc = Math.max(canvas.width / vw, canvas.height / vh);
+      var vdw = vw * vc, vdh = vh * vc;
+      var vx = (canvas.width - vdw) / 2, vy = (canvas.height - vdh) / 2;
+      if (camFacing === 'user') {
+        ctx.save();
+        ctx.translate(canvas.width, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(camVideo, canvas.width - vx - vdw, vy, vdw, vdh);
+        ctx.restore();
+      } else {
+        ctx.drawImage(camVideo, vx, vy, vdw, vdh);
+      }
+      /* keep the tree readable whatever the room looks like */
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      var dark = clamp(camLuma * 0.85 + 0.10, 0.12, 0.62);
+      ctx.fillStyle = 'rgba(0,0,0,' + dark.toFixed(3) + ')';
+      ctx.fillRect(0, 0, W, H);
+      var top = ctx.createLinearGradient(0, 0, 0, H * 0.45);
+      top.addColorStop(0, 'rgba(0,0,0,0.35)');
+      top.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = top;
+      ctx.fillRect(0, 0, W, H * 0.45);
+    } else {
+      ctx.drawImage(repoBg, 0, 0);
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    }
 
     var intro = 1;
     var settling = t < 2.6;
@@ -2641,6 +2752,7 @@
 
     var sets = [repoTree, repoGround, repoStars, repoHeart];
     for (var si = 0; si < sets.length; si++) {
+      if (camOn && si === 2) continue;
       var set = sets[si];
       var isHeart = set === repoHeart;
       var beat = isHeart ? 0.045 * Math.sin(t * 2.4) : 0;
@@ -2688,7 +2800,7 @@
     ctx.globalAlpha = 1;
 
     /* background stars shimmering */
-    if (repoStarTw.length) {
+    if (repoStarTw.length && !camOn) {
       for (var sg = 0; sg < 3; sg++) {
         var sa2 = 0.16 + 0.5 * (0.5 + 0.5 * Math.sin(t * 2.2 + sg * 2.3));
         ctx.fillStyle = 'rgba(210,228,255,' + sa2.toFixed(3) + ')';
@@ -3057,6 +3169,13 @@
     }
     try { localStorage.setItem('xmas-tree.snowy', snowHeavy ? '1' : '0'); } catch (e) {}
   }
+  document.getElementById('cambtn').addEventListener('click', function () {
+    toggleCamera();
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden' && camOn) stopCamera();
+  });
+
   document.getElementById('snowbtn').addEventListener('click', function () {
     setSnowHeavy(!snowHeavy);
   });
@@ -3078,6 +3197,8 @@
     set('btn-eye', TXT.eye);
     var rb = document.getElementById('restore');
     if (rb) rb.setAttribute('aria-label', TXT.show);
+    var cb = document.getElementById('cambtn');
+    if (cb) cb.setAttribute('aria-label', TXT.cam);
     var sb = document.getElementById('sound');
     if (sb) sb.setAttribute('aria-label', TXT.sound);
     var nb = document.getElementById('snowbtn');
