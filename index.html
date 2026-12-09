@@ -2358,6 +2358,7 @@
   var repoTree = [], repoGround = [], repoStars = [], repoHeart = [], repoFlakes = [], repoLastT = 0;
   var repoSpark = [], repoBokeh = [], repoStarTw = [];
   var repoFrame = 16, lastWork = 0, repoSkip = false, hazeGrad = null, hazeH = -1, repoBg = null;
+  var snapC = null, snapA = 0;
   function hx(c) {
     var n = parseInt((c || '#ffffff').slice(1), 16);
     return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
@@ -2753,6 +2754,16 @@
     }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
+
+    /* a soft dissolve when the palette changes */
+    if (snapA > 0 && snapC) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = snapA * 0.9;
+      ctx.drawImage(snapC, 0, 0);
+      ctx.globalAlpha = 1;
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      snapA -= dt / 0.38;
+    }
   }
 
   /* ---------- UI ---------- */
@@ -2981,6 +2992,17 @@
   function setTheme(idx, silent) {
     var th = THEMES[idx];
     if (!th) return;
+    if (canvas && canvas.width) {
+      if (!snapC) { snapC = document.createElement('canvas'); }
+      if (snapC.width !== canvas.width || snapC.height !== canvas.height) {
+        snapC.width = canvas.width;
+        snapC.height = canvas.height;
+      }
+      var sc = snapC.getContext('2d');
+      sc.globalCompositeOperation = 'copy';
+      sc.drawImage(canvas, 0, 0);
+      snapA = 1;
+    }
     THEME = th;
     cloudColors();
     repoBg = null;
