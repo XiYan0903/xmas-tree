@@ -2366,7 +2366,7 @@
   var repoTree = [], repoGround = [], repoStars = [], repoHeart = [], repoFlakes = [], repoLastT = 0;
   var repoSpark = [], repoBokeh = [], repoStarTw = [];
   var repoFrame = 16, lastWork = 0, repoSkip = false, repoStride = 1, hazeGrad = null, hazeH = -1, repoBg = null;
-  var snapC = null, snapA = 0;
+  var snapC = null, snapA = 0, heartAt = null, heartPulse = 0;
   function hx(c) {
     var n = parseInt((c || '#ffffff').slice(1), 16);
     return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
@@ -2620,6 +2620,7 @@
       bgc.fillRect(0, 0, W, H);
     }
     var dt = clamp(t - repoLastT, 0, 0.1);
+    if (heartPulse > 0) heartPulse = Math.max(0, heartPulse - dt * 1.5);
     repoFrame = repoFrame * 0.9 + lastWork * 0.1;
     if (repoFrame > 16) repoStride = 3;
     else if (repoFrame > 11) repoStride = 2;
@@ -2651,7 +2652,7 @@
     for (var si = 0; si < sets.length; si++) {
       var set = sets[si];
       var isHeart = set === repoHeart;
-      var beat = isHeart ? 0.045 * Math.sin(t * 2.4) : 0;
+      var beat = isHeart ? 0.045 * Math.sin(t * 2.4) * (1 + 2.6 * heartPulse) + 0.03 * heartPulse : 0;
       for (var i = 0; i < set.length; i++) {
         if (repoStride > 1 && (i % repoStride)) continue;
         var p = set[i];
@@ -2753,8 +2754,9 @@
       var hf = f0 / hzp;
       var hx2 = cx, hy2 = cy - hyp * hf;
       var hs = Math.min(W * 0.34, 120 * hf / 45);
+      heartAt = { x: hx2, y: hy2, r: Math.max(34, hs * 0.26) };
       ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = 0.30;
+      ctx.globalAlpha = 0.30 + 0.45 * heartPulse;
       ctx.drawImage(glow(THEME.gem[0] || '#ff9fd4', 0.7), hx2 - hs / 2, hy2 - hs / 2, hs, hs);
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
@@ -3290,18 +3292,19 @@
 
     var r = canvas.getBoundingClientRect();
     var x = e.clientX - r.left, y = e.clientY - r.top;
-    project(0, TREE_H / 2 + 0.14, 0, tmp);
-    var starDx = x - tmp.sx, starDy = y - tmp.sy;
-    if (starDx * starDx + starDy * starDy < 4200) {
-      wish = 1;
-      for (var wi = 0; wi < 26; wi++) {
-        var wa = Math.random() * TAU;
-        var wsp = rand(40, 170);
-        fw.push({
-          x: tmp.sx, y: tmp.sy,
-          vx: Math.cos(wa) * wsp, vy: Math.sin(wa) * wsp * 0.8,
-          life: 0, max: rand(0.9, 1.7), ci: 3 + (Math.random() * 2 | 0), s: rand(1.4, 2.8)
-        });
+    if (heartAt) {
+      var hdx = x - heartAt.x, hdy = y - heartAt.y;
+      if (hdx * hdx + hdy * hdy < heartAt.r * heartAt.r) {
+        heartPulse = 1;
+        for (var wi = 0; wi < 30; wi++) {
+          var wa = Math.random() * TAU;
+          var wsp = rand(40, 170);
+          fw.push({
+            x: heartAt.x, y: heartAt.y,
+            vx: Math.cos(wa) * wsp, vy: Math.sin(wa) * wsp * 0.8 - 20,
+            life: 0, max: rand(0.9, 1.7), ci: 3 + (Math.random() * 2 | 0), s: rand(1.4, 2.8)
+          });
+        }
       }
     }
 
