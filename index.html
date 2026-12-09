@@ -2357,7 +2357,7 @@
   /* ---------- point-cloud scene (ported from ZekangLi-Zico/Christmas-Tree) ---------- */
   var repoTree = [], repoGround = [], repoStars = [], repoHeart = [], repoFlakes = [], repoLastT = 0;
   var repoSpark = [], repoBokeh = [], repoStarTw = [];
-  var repoFrame = 16, lastWork = 0, repoSkip = false, hazeGrad = null, hazeH = -1, repoBg = null;
+  var repoFrame = 16, lastWork = 0, repoSkip = false, repoStride = 1, hazeGrad = null, hazeH = -1, repoBg = null;
   var snapC = null, snapA = 0;
   function hx(c) {
     var n = parseInt((c || '#ffffff').slice(1), 16);
@@ -2529,8 +2529,57 @@
       repoBg.height = canvas.height;
       var bgc = repoBg.getContext('2d');
       bgc.scale(DPR, DPR);
-      bgc.fillStyle = '#000';
+
+      /* deep night sky: a whisper of the palette at the top, black at the feet */
+      var tb = hx(THEME.bg || '#120616');
+      var nb = [11, 16, 36];
+      var topC = [
+        Math.round((tb[0] * 0.42 + nb[0] * 0.58) * 1.0),
+        Math.round((tb[1] * 0.42 + nb[1] * 0.58) * 1.0),
+        Math.round((tb[2] * 0.42 + nb[2] * 0.58) * 1.05)
+      ];
+      var sky = bgc.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0, 'rgb(' + topC[0] + ',' + topC[1] + ',' + topC[2] + ')');
+      sky.addColorStop(0.45, 'rgb(' + Math.round(topC[0] * 0.45) + ',' + Math.round(topC[1] * 0.45) + ',' + Math.round(topC[2] * 0.5) + ')');
+      sky.addColorStop(1, '#000000');
+      bgc.fillStyle = sky;
       bgc.fillRect(0, 0, W, H);
+
+      /* a faint band of distant stars, tilted across the upper sky */
+      bgc.save();
+      bgc.translate(W * 0.5, H * 0.30);
+      bgc.rotate(-0.42);
+      var band = bgc.createLinearGradient(0, -H * 0.20, 0, H * 0.20);
+      band.addColorStop(0, 'rgba(150,165,235,0)');
+      band.addColorStop(0.5, 'rgba(160,170,240,0.055)');
+      band.addColorStop(1, 'rgba(150,165,235,0)');
+      bgc.fillStyle = band;
+      bgc.fillRect(-W * 0.95, -H * 0.20, W * 1.9, H * 0.40);
+      bgc.restore();
+
+      for (var d1 = 0; d1 < 620; d1++) {
+        var dx = Math.random() * W;
+        var dy = Math.random() * H * 0.72;
+        var da = 0.03 + Math.random() * 0.14;
+        var dr = 0.35 + Math.random() * 0.75;
+        bgc.fillStyle = 'rgba(' + (200 + (Math.random() * 40 | 0)) + ',' + (210 + (Math.random() * 30 | 0)) + ',255,' + da.toFixed(3) + ')';
+        bgc.fillRect(dx, dy, dr, dr);
+      }
+
+      /* a few far-off glows for depth */
+      for (var d2 = 0; d2 < 5; d2++) {
+        var gx = rand(W * 0.1, W * 0.9);
+        var gy = rand(H * 0.06, H * 0.42);
+        var gr = rand(W * 0.10, W * 0.24);
+        var gg = bgc.createRadialGradient(gx, gy, 0, gx, gy, gr);
+        var gc = hx(THEME.gem[0] || '#ff9fd4');
+        gg.addColorStop(0, 'rgba(' + gc[0] + ',' + gc[1] + ',' + gc[2] + ',0.055)');
+        gg.addColorStop(1, 'rgba(' + gc[0] + ',' + gc[1] + ',' + gc[2] + ',0)');
+        bgc.fillStyle = gg;
+        bgc.beginPath();
+        bgc.arc(gx, gy, gr, 0, TAU);
+        bgc.fill();
+      }
       var rc = hx(THEME.gem[0] || '#ff9fd4');
       var rg = bgc.createRadialGradient(W / 2, H * 0.42, 0, W / 2, H * 0.42, Math.max(W, H) * 0.62);
       rg.addColorStop(0, 'rgba(' + rc[0] + ',' + rc[1] + ',' + rc[2] + ',0.10)');
@@ -2564,8 +2613,9 @@
     }
     var dt = clamp(t - repoLastT, 0, 0.1);
     repoFrame = repoFrame * 0.9 + lastWork * 0.1;
-    if (repoFrame > 9) repoSkip = true;
-    else if (repoFrame < 6) repoSkip = false;
+    if (repoFrame > 16) repoStride = 3;
+    else if (repoFrame > 11) repoStride = 2;
+    else if (repoFrame < 8) repoStride = 1;
     repoLastT = t;
 
     var ang = -cam.az + t * 0.27;
@@ -2595,7 +2645,7 @@
       var isHeart = set === repoHeart;
       var beat = isHeart ? 0.045 * Math.sin(t * 2.4) : 0;
       for (var i = 0; i < set.length; i++) {
-        if (repoSkip && (i & 1)) continue;
+        if (repoStride > 1 && (i % repoStride)) continue;
         var p = set[i];
         var py = p.y + (isHeart ? (p.y - 12.55) * beat : 0);
         var xz = p.x * ca - p.z * sa;
