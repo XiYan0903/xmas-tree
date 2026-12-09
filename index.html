@@ -152,9 +152,9 @@
     right:12px; top:50%; transform:translateY(-50%);
     display:grid; grid-template-columns:repeat(2, 28px); gap:1px;
     padding:7px; border-radius:19px;
-    background:rgba(var(--pan),.34);
-    border:1px solid rgba(255,255,255,.08);
-    box-shadow:0 12px 30px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.05);
+    background:rgba(var(--bar),.46);
+    border:1px solid rgba(var(--acc),.20);
+    box-shadow:0 12px 30px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.06);
   }
   #themes button.sw {
     width:28px; height:28px; padding:0; margin:0; border:0; background:none;
@@ -2357,7 +2357,7 @@
   /* ---------- point-cloud scene (ported from ZekangLi-Zico/Christmas-Tree) ---------- */
   var repoTree = [], repoGround = [], repoStars = [], repoHeart = [], repoFlakes = [], repoLastT = 0;
   var repoSpark = [], repoBokeh = [], repoStarTw = [];
-  var repoFrame = 16, lastWork = 0, repoSkip = false, hazeGrad = null, repoBg = null;
+  var repoFrame = 16, lastWork = 0, repoSkip = false, hazeGrad = null, hazeH = -1, repoBg = null;
   function hx(c) {
     var n = parseInt((c || '#ffffff').slice(1), 16);
     return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
@@ -2537,6 +2537,29 @@
       rg.addColorStop(1, 'rgba(0,0,0,0)');
       bgc.fillStyle = rg;
       bgc.fillRect(0, 0, W, H);
+
+      /* a pool of light where the tree meets the ground */
+      var fbase = Math.min(W * 0.95, H * 0.52) / 16;
+      var by = H * 0.56 + 5 * fbase;
+      bgc.save();
+      bgc.translate(W / 2, by);
+      bgc.scale(1.65, 0.30);
+      var pg = bgc.createRadialGradient(0, 0, 0, 0, 0, W * 0.42);
+      pg.addColorStop(0, 'rgba(' + rc[0] + ',' + rc[1] + ',' + rc[2] + ',0.12)');
+      pg.addColorStop(0.5, 'rgba(' + rc[0] + ',' + rc[1] + ',' + rc[2] + ',0.06)');
+      pg.addColorStop(1, 'rgba(' + rc[0] + ',' + rc[1] + ',' + rc[2] + ',0)');
+      bgc.fillStyle = pg;
+      bgc.beginPath();
+      bgc.arc(0, 0, W * 0.42, 0, TAU);
+      bgc.fill();
+      bgc.restore();
+
+      /* gentle vignette to settle the edges */
+      var vg = bgc.createRadialGradient(W / 2, H * 0.48, Math.min(W, H) * 0.42, W / 2, H * 0.48, Math.max(W, H) * 0.78);
+      vg.addColorStop(0, 'rgba(0,0,0,0)');
+      vg.addColorStop(1, 'rgba(0,0,0,0.42)');
+      bgc.fillStyle = vg;
+      bgc.fillRect(0, 0, W, H);
     }
     var dt = clamp(t - repoLastT, 0, 0.1);
     repoFrame = repoFrame * 0.9 + lastWork * 0.1;
@@ -2699,10 +2722,11 @@
     ctx.globalCompositeOperation = 'source-over';
 
     /* the floor dissolves into the dark */
-    if (!hazeGrad) {
+    if (!hazeGrad || hazeH !== H) {
       hazeGrad = ctx.createLinearGradient(0, H * 0.62, 0, H);
       hazeGrad.addColorStop(0, 'rgba(0,0,0,0)');
       hazeGrad.addColorStop(1, 'rgba(0,0,0,0.60)');
+      hazeH = H;
     }
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = hazeGrad;
